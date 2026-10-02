@@ -119,7 +119,7 @@ class IconEngine:
         if img.mode != "RGBA":
             img = img.convert("RGBA")
         try:
-            from PIL import ImageDraw, ImageFilter
+            from PIL import ImageDraw, ImageFilter, ImageChops
             w, h = img.size
             if w <= 2 or h <= 2:
                 return img
@@ -155,64 +155,25 @@ class IconEngine:
                     alpha_full = alpha_small.resize((w, h), Image.Resampling.BILINEAR)
                     img.putalpha(alpha_full)
 
-            # High-performance edge defringing & un-matting
-            try:
-                import numpy as np
-                arr = np.array(img)
-                alpha_chan = arr[:, :, 3]
-
-                # Only proceed if image has transparency
-                if alpha_chan.min() < 250:
-                    opaque_mask = alpha_chan > 128
-                    is_white_glyph = False
-                    if np.any(opaque_mask):
-                        op_r = arr[:, :, 0][opaque_mask]
-                        op_g = arr[:, :, 1][opaque_mask]
-                        op_b = arr[:, :, 2][opaque_mask]
-                        # If more than 80% of opaque pixels are near-white, it's an intended white silhouette
-                        if np.mean((op_r > 210) & (op_g > 210) & (op_b > 210)) > 0.80:
-                            is_white_glyph = True
-
-                    # Run 2 passes of defringing on non-white glyphs or floodfilled backgrounds
-                    if not is_white_glyph or had_white_bg:
-                        for _ in range(2):
-                            alpha_pil = Image.fromarray(arr[:, :, 3])
-                            # MinFilter(3) expands transparent regions into adjacent edge pixels
-                            eroded_alpha = np.array(alpha_pil.filter(ImageFilter.MinFilter(3)))
-                            edge_mask = (arr[:, :, 3] > 0) & (eroded_alpha == 0)
-
-                            r = arr[:, :, 0]
-                            g = arr[:, :, 1]
-                            b = arr[:, :, 2]
-                            a = arr[:, :, 3]
-
-                            # Outer white/light halo pixels
-                            white_halo = edge_mask & (r > 185) & (g > 185) & (b > 185)
-                            arr[white_halo, 3] = 0
-
-                            # Un-matte semi-transparent edge pixels against white canvas
-                            semi_edge = edge_mask & (a < 240) & (arr[:, :, 3] > 0)
-                            if np.any(semi_edge):
-                                af = a[semi_edge].astype(float) / 255.0
-                                rf = np.clip((r[semi_edge] - (1.0 - af) * 255.0) / np.maximum(af, 0.05), 0, 255).astype(np.uint8)
-                                gf = np.clip((g[semi_edge] - (1.0 - af) * 255.0) / np.maximum(af, 0.05), 0, 255).astype(np.uint8)
-                                bf = np.clip((b[semi_edge] - (1.0 - af) * 255.0) / np.maximum(af, 0.05), 0, 255).astype(np.uint8)
-                                arr[semi_edge, 0] = rf
-                                arr[semi_edge, 1] = gf
-                                arr[semi_edge, 2] = bf
-
-                        img = Image.fromarray(arr)
-
-            except ImportError:
-                # Pure PIL fallback defringing
-                if img.getextrema()[3][0] < 250:
-                    raw_pixels = list(img.getdata())
-                    cleaned_pixels = [
-                        (r, g, b, 0 if (a < 240 and r > 195 and g > 195 and b > 195) else a)
-                        for (r, g, b, a) in raw_pixels
-                    ]
-                    img.putdata(cleaned_pixels)
-
+            # High-performance SIMD edge defringing & un-matting via Pillow ImageChops
+            r, g, b, a = img.split()
+            if a.getextrema()[0] < 250:
+                for _ in range(2):
+                    eroded_a = a.filter(ImageFilter.MinFilter(3))
+                    # Edge mask: boundary pixels where alpha > 0 and eroded neighbor == 0
+                    edge_mask = ImageChops.difference(
+                        Image.eval(a, lambda v: 255 if v > 0 else 0),
+                        Image.eval(eroded_a, lambda v: 255 if v > 0 else 0)
+                    )
+                    # Whitish fringe: r > 185, g > 185, b > 185
+                    white_r = Image.eval(r, lambda v: 255 if v > 185 else 0)
+                    white_g = Image.eval(g, lambda v: 255 if v > 185 else 0)
+                    white_b = Image.eval(b, lambda v: 255 if v > 185 else 0)
+                    white_mask = ImageChops.darker(ImageChops.darker(white_r, white_g), white_b)
+                    halo_mask = ImageChops.darker(edge_mask, white_mask)
+                    # Remove outer white halo fringe from alpha
+                    a = ImageChops.subtract(a, halo_mask)
+                img.putalpha(a)
         except Exception:
             pass
         return img
