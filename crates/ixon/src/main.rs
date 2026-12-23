@@ -142,8 +142,8 @@ fn main() -> Result<()> {
             let options = eframe::NativeOptions {
                 viewport: egui::ViewportBuilder::default()
                     .with_title("ixon")
-                    .with_inner_size([720.0, 580.0])
-                    .with_min_inner_size([480.0, 400.0])
+                    .with_inner_size([700.0, 550.0])
+                    .with_min_inner_size([520.0, 400.0])
                     .with_decorations(false)
                     .with_transparent(true)
                     .with_resizable(true)
@@ -183,8 +183,8 @@ fn main() -> Result<()> {
             let options = eframe::NativeOptions {
                 viewport: egui::ViewportBuilder::default()
                     .with_title("ixon")
-                    .with_inner_size([920.0, 680.0])
-                    .with_min_inner_size([640.0, 480.0])
+                    .with_inner_size([800.0, 600.0])
+                    .with_min_inner_size([540.0, 420.0])
                     .with_decorations(false)
                     .with_transparent(true)
                     .with_resizable(true)

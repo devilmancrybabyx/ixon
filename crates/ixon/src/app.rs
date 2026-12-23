@@ -26,8 +26,13 @@ use crate::theme::{
 };
 use crate::tray::{AppTray, TrayAction};
 
-const THUMB_PX: u32 = 80;
-const CARD_SIZE: f32 = 104.0;
+const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app_icon.png");
+const LOGO_GOOGLE_PNG: &[u8] = include_bytes!("../../../assets/logo_google.png");
+const LOGO_ICONS8_PNG: &[u8] = include_bytes!("../../../assets/logo_icons8.png");
+const LOGO_SGDB_PNG: &[u8] = include_bytes!("../../../assets/logo_sgdb.png");
+
+const THUMB_PX: u32 = 96;
+const CARD_SIZE: f32 = 116.0;
 const CARD_GAP: f32 = 12.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,9 +94,13 @@ pub struct IxonApp {
     apply_tx: Sender<ApplyMsg>,
     apply_rx: Receiver<ApplyMsg>,
 
-    // Thumbnail texture & in-memory pending tracking
+    // Thumbnail & brand icon textures
     textures: HashMap<String, TextureHandle>,
     inflight_thumbs: HashSet<String>,
+    app_icon_tex: Option<TextureHandle>,
+    logo_google_tex: Option<TextureHandle>,
+    logo_icons8_tex: Option<TextureHandle>,
+    logo_sgdb_tex: Option<TextureHandle>,
     applying: bool,
 
     // UI overlays & effects
@@ -170,6 +179,10 @@ impl IxonApp {
         let (apply_tx, apply_rx) = mpsc::channel();
         let exe = permissions::target_exe_path();
         let tray = AppTray::try_create("ixon — Icon Customizer", &icon_rgba, iw, ih);
+        let app_icon_tex = load_png_tex(&cc.egui_ctx, "ixon_brand_app", APP_ICON_PNG, 64);
+        let logo_google_tex = load_png_tex(&cc.egui_ctx, "ixon_brand_google", LOGO_GOOGLE_PNG, 64);
+        let logo_icons8_tex = load_png_tex(&cc.egui_ctx, "ixon_brand_icons8", LOGO_ICONS8_PNG, 64);
+        let logo_sgdb_tex = load_png_tex(&cc.egui_ctx, "ixon_brand_sgdb", LOGO_SGDB_PNG, 64);
 
         Self {
             provider: config.default_provider,
@@ -203,6 +216,10 @@ impl IxonApp {
             apply_rx,
             textures: HashMap::new(),
             inflight_thumbs: HashSet::new(),
+            app_icon_tex,
+            logo_google_tex,
+            logo_icons8_tex,
+            logo_sgdb_tex,
             applying: false,
             hamburger_open: false,
             hamburger_opened_at: None,
@@ -243,7 +260,7 @@ impl IxonApp {
         self.full_perm = permissions::is_full_permission_enabled(&exe) || self.config.run_as_admin;
         self.start_with_win = autostart::is_enabled();
         ctx.send_viewport_cmd(ViewportCommand::Visible(true));
-        ctx.send_viewport_cmd(ViewportCommand::InnerSize(Vec2::new(920.0, 680.0)));
+        ctx.send_viewport_cmd(ViewportCommand::InnerSize(Vec2::new(800.0, 600.0)));
         ctx.send_viewport_cmd(ViewportCommand::Focus);
         if self.tray.is_none() {
             let (iw, ih) = self.window_icon_size;
@@ -645,35 +662,29 @@ impl eframe::App for IxonApp {
         let frame = egui::Frame::new()
             .fill(BG_WINDOW)
             .stroke(Stroke::new(1.0_f32, BORDER))
-            .corner_radius(CornerRadius::same(18))
-            .inner_margin(Margin::same(14));
+            .corner_radius(CornerRadius::same(16))
+            .inner_margin(Margin::same(12));
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.inner_margin(Margin::same(4)))
+            .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
                 frame.show(ui, |ui| {
                     ui.set_min_size(ui.available_size());
+                    ui.set_max_size(ui.available_size());
                     self.paint_header(ui, ctx);
                     ui.add_space(10.0);
 
                     match self.mode {
-                        ViewMode::QuickPicker => {
+                        ViewMode::QuickPicker | ViewMode::Main(Tab::Customizer) => {
                             self.paint_search_bar(ui, ctx);
                             ui.add_space(10.0);
-                            let avail = (ui.available_height() - 48.0).max(160.0);
+                            let avail = (ui.available_height() - 42.0).max(150.0);
                             self.paint_icon_grid(ui, ctx, avail);
                             ui.add_space(6.0);
                             self.paint_pagination(ui, ctx);
                         }
-                        ViewMode::Main(tab) => {
-                            self.paint_nav_tabs(ui, ctx, tab);
-                            ui.add_space(10.0);
-                            match tab {
-                                Tab::Customizer => self.paint_customizer_tab(ui, ctx),
-                                Tab::History => self.paint_history_tab(ui, ctx),
-                                Tab::Settings => self.paint_settings_tab(ui, ctx),
-                            }
-                        }
+                        ViewMode::Main(Tab::History) => self.paint_history_tab(ui, ctx),
+                        ViewMode::Main(Tab::Settings) => self.paint_settings_tab(ui, ctx),
                     }
 
                     self.paint_toast(ui);
@@ -700,7 +711,7 @@ impl eframe::App for IxonApp {
 
 impl IxonApp {
     fn paint_header(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        let header_h = 34.0;
+        let header_h = 30.0;
         let (rect, drag_resp) = ui.allocate_exact_size(
             Vec2::new(ui.available_width(), header_h),
             Sense::drag(),
@@ -710,84 +721,87 @@ impl IxonApp {
         }
 
         let mut left = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)));
-        let (badge_rect, _) = left.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
-        icons::draw_app_badge(left.painter(), badge_rect);
-        left.add_space(8.0);
+        let (badge_rect, badge_resp) = left.allocate_exact_size(Vec2::splat(24.0), Sense::click());
+        if let Some(tex) = &self.app_icon_tex {
+            left.painter().image(
+                tex.id(),
+                badge_rect,
+                Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
+        if badge_resp.clicked() && matches!(self.mode, ViewMode::Main(Tab::History | Tab::Settings)) {
+            self.mode = ViewMode::Main(Tab::Customizer);
+        }
+        left.add_space(6.0);
 
-        let title = match self.mode {
-            ViewMode::QuickPicker => self
-                .target_path
-                .as_deref()
-                .and_then(|p| p.file_name())
+        let title = match (&self.target_path, self.mode) {
+            (_, ViewMode::Main(Tab::History)) => "History".to_owned(),
+            (_, ViewMode::Main(Tab::Settings)) => "Settings".to_owned(),
+            (Some(p), _) => p
+                .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| "ixon".to_owned()),
-            ViewMode::Main(_) => "ixon".to_owned(),
+            (None, _) => "ixon".to_owned(),
         };
-        left.label(RichText::new(title).strong().size(14.5).color(TEXT_PRIMARY));
+        let title_r = left.add(egui::Label::new(RichText::new(title).strong().size(14.0).color(TEXT_PRIMARY)).sense(Sense::click()));
+        if title_r.clicked() && matches!(self.mode, ViewMode::Main(Tab::History | Tab::Settings)) {
+            self.mode = ViewMode::Main(Tab::Customizer);
+        }
 
         let mut right = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(rect)
                 .layout(Layout::right_to_left(Align::Center)),
         );
+        right.spacing_mut().item_spacing.x = 4.0;
 
         // Close button (minimal red X).
-        let close_r = icon_circle_btn(&mut right, 30.0, DANGER_BG, Color32::from_rgb(0x4A, 0x22, 0x30), DANGER, "Close", |p, r, hov| {
+        let close_r = icon_ghost_btn(&mut right, 28.0, false, DANGER, "Close", |p, r, hov| {
             icons::draw_close(p, r, if hov { Color32::WHITE } else { DANGER });
         });
-        self.ripples.track(&close_r, 15.0);
+        self.ripples.track(&close_r, 14.0);
         if close_r.clicked() {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
 
-        // Hamburger options menu button (QuickPicker).
-        if matches!(self.mode, ViewMode::QuickPicker) {
-            let menu_r = icon_circle_btn(&mut right, 30.0, BG_SURFACE, BORDER, ACCENT, "Options & resolution", |p, r, hov| {
-                icons::draw_hamburger(p, r, if hov { TEXT_PRIMARY } else { TEXT_SECONDARY });
-            });
-            self.ripples.track(&menu_r, 15.0);
-            if menu_r.clicked() {
-                self.hamburger_open = !self.hamburger_open;
-                self.hamburger_opened_at = Some(Instant::now());
-            }
+        // Dropdown menu right next to Settings gear (Restore original, Local icon, Folder, Resolution).
+        let menu_r = icon_ghost_btn(&mut right, 28.0, self.hamburger_open, Color32::WHITE, "Options", |p, r, _| {
+            icons::draw_hamburger(p, r, Color32::WHITE);
+        });
+        self.ripples.track(&menu_r, 14.0);
+        if menu_r.clicked() {
+            self.hamburger_open = !self.hamburger_open;
+            self.hamburger_opened_at = Some(Instant::now());
+        }
 
-            // Gear button -> reliably opens Full Program directly on Settings (0ms, zero exit race!).
-            let gear_r = icon_circle_btn(&mut right, 30.0, BG_SURFACE, BORDER, ACCENT, "Open Settings & Full App", |p, r, hov| {
-                icons::draw_gear(p, r, if hov { TEXT_PRIMARY } else { TEXT_SECONDARY });
-            });
-            self.ripples.track(&gear_r, 15.0);
-            if gear_r.clicked() {
+        // Settings gear (white logo only — toggles Settings <-> Customizer).
+        let in_settings = matches!(self.mode, ViewMode::Main(Tab::Settings));
+        let gear_r = icon_ghost_btn(&mut right, 28.0, in_settings, Color32::WHITE, "Settings", |p, r, _| {
+            icons::draw_gear(p, r, Color32::WHITE);
+        });
+        self.ripples.track(&gear_r, 14.0);
+        if gear_r.clicked() {
+            if in_settings {
+                self.mode = ViewMode::Main(Tab::Customizer);
+            } else {
                 self.switch_to_main(ctx, Tab::Settings);
             }
         }
-    }
 
-    fn paint_nav_tabs(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context, active: Tab) {
-        ui.horizontal(|ui| {
-            for (tab, label) in [
-                (Tab::Customizer, "Customizer"),
-                (Tab::History, "History"),
-                (Tab::Settings, "Settings"),
-            ] {
-                let selected = tab == active;
-                let fill = if selected { ACCENT } else { BG_SURFACE };
-                let text_col = if selected { TEXT_PRIMARY } else { TEXT_SECONDARY };
-                let btn = egui::Button::new(RichText::new(label).strong().color(text_col))
-                    .fill(fill)
-                    .stroke(Stroke::new(1.0_f32, if selected { ACCENT_HOVER } else { BORDER }))
-                    .corner_radius(CornerRadius::same(10))
-                    .min_size(Vec2::new(104.0, 32.0));
-                let r = ui.add(btn);
-                self.ripples.track(&r, 10.0);
-                if r.clicked() {
-                    self.mode = ViewMode::Main(tab);
-                    if tab == Tab::Settings {
-                        self.cache_stats = cache::stats();
-                        self.ctx_installed = shell::is_installed();
-                    }
-                }
-            }
+        // History clock (white logo only — toggles History <-> Customizer).
+        let in_history = matches!(self.mode, ViewMode::Main(Tab::History));
+        let hist_r = icon_ghost_btn(&mut right, 28.0, in_history, Color32::WHITE, "History", |p, r, _| {
+            icons::draw_history(p, r, Color32::WHITE);
         });
+        self.ripples.track(&hist_r, 14.0);
+        if hist_r.clicked() {
+            if in_history {
+                self.mode = ViewMode::Main(Tab::Customizer);
+            } else {
+                self.switch_to_main(ctx, Tab::History);
+            }
+        }
     }
 
     fn paint_search_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -795,64 +809,68 @@ impl IxonApp {
             .fill(BG_INPUT)
             .stroke(Stroke::new(1.0_f32, BORDER_STRONG))
             .corner_radius(CornerRadius::same(22))
-            .inner_margin(Margin::symmetric(10, 5))
+            .inner_margin(Margin::symmetric(12, 5))
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    // Reserve exact width for 3 provider buttons (30*3) + search btn (34) + gaps (6*4).
-                    let controls_w = 30.0 * 3.0 + 34.0 + 6.0 * 4.0 + 8.0;
-                    let text_w = (ui.available_width() - controls_w).max(120.0);
-                    let te = egui::TextEdit::singleline(&mut self.search_query)
-                        .hint_text("Search icons (e.g. minecraft, gta v, folder)...")
-                        .frame(false)
-                        .desired_width(text_w)
-                        .font(FontId::proportional(13.5))
-                        .text_color(TEXT_PRIMARY);
-                    let resp = ui.add(te);
-                    let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    if (resp.lost_focus() || resp.has_focus()) && enter_pressed {
-                        self.trigger_search(ctx, true);
-                    }
-
-                    for kind in ProviderKind::ALL {
-                        let active = self.provider == kind;
-                        let fill = if active { ACCENT } else { BG_SURFACE };
-                        let border = if active { ACCENT_HOVER } else { BORDER };
-                        let tip = match kind {
-                            ProviderKind::Web => "Google & Web Transparent Images",
-                            ProviderKind::Icons8 => "Icons8 Library",
-                            ProviderKind::SteamGridDb => "SteamGridDB Icons",
-                        };
-                        let r = icon_circle_btn(ui, 30.0, fill, border, ACCENT_HOVER, tip, |p, rect, _| {
-                            match kind {
-                                ProviderKind::Web => icons::draw_google(p, rect),
-                                ProviderKind::Icons8 => icons::draw_icons8(p, rect, active),
-                                ProviderKind::SteamGridDb => icons::draw_sgdb(p, rect, active),
-                            }
-                        });
-                        self.ripples.track(&r, 15.0);
-                        if r.clicked() && self.provider != kind {
-                            self.provider = kind;
-                            self.config.default_provider = kind;
-                            let _ = self.config.save();
+                ui.allocate_ui_with_layout(
+                    Vec2::new(ui.available_width(), 34.0),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        // Reserve exact width for 3 provider buttons (30*3) + search btn (32) + gaps (6*4).
+                        let controls_w = 30.0 * 3.0 + 32.0 + 6.0 * 4.0 + 6.0;
+                        let text_w = (ui.available_width() - controls_w).max(120.0);
+                        let te = egui::TextEdit::singleline(&mut self.search_query)
+                            .hint_text("Search icons (e.g. minecraft, folder)...")
+                            .frame(false)
+                            .vertical_align(Align::Center)
+                            .desired_width(text_w)
+                            .font(FontId::proportional(14.0))
+                            .text_color(TEXT_PRIMARY);
+                        let resp = ui.add_sized([text_w, 30.0], te);
+                        let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        if (resp.lost_focus() || resp.has_focus()) && enter_pressed {
                             self.trigger_search(ctx, true);
                         }
-                    }
 
-                    let search_r = icon_circle_btn(
-                        ui,
-                        34.0,
-                        ACCENT,
-                        ACCENT_HOVER,
-                        ACCENT_HOVER,
-                        "Search",
-                        |p, rect, _| icons::draw_search(p, rect, Color32::WHITE),
-                    );
-                    self.ripples.track(&search_r, 17.0);
-                    if search_r.clicked() {
-                        self.trigger_search(ctx, true);
-                    }
-                });
+                        for kind in ProviderKind::ALL {
+                            let active = self.provider == kind;
+                            let fill = if active { Color32::from_rgb(0x28, 0x22, 0x4A) } else { BG_SURFACE };
+                            let border = if active { ACCENT } else { BORDER };
+                            let tip = match kind {
+                                ProviderKind::Web => "Google & Web Transparent Images",
+                                ProviderKind::Icons8 => "Icons8 Library",
+                                ProviderKind::SteamGridDb => "SteamGridDB Icons",
+                            };
+                            let tex = match kind {
+                                ProviderKind::Web => self.logo_google_tex.as_ref(),
+                                ProviderKind::Icons8 => self.logo_icons8_tex.as_ref(),
+                                ProviderKind::SteamGridDb => self.logo_sgdb_tex.as_ref(),
+                            };
+                            let r = logo_circle_btn(ui, 30.0, fill, border, ACCENT_HOVER, tip, tex);
+                            self.ripples.track(&r, 15.0);
+                            if r.clicked() && self.provider != kind {
+                                self.provider = kind;
+                                self.config.default_provider = kind;
+                                let _ = self.config.save();
+                                self.trigger_search(ctx, true);
+                            }
+                        }
+
+                        let search_r = icon_circle_btn(
+                            ui,
+                            32.0,
+                            ACCENT,
+                            ACCENT_HOVER,
+                            ACCENT_HOVER,
+                            "Search",
+                            |p, rect, _| icons::draw_search(p, rect, Color32::WHITE),
+                        );
+                        self.ripples.track(&search_r, 16.0);
+                        if search_r.clicked() {
+                            self.trigger_search(ctx, true);
+                        }
+                    },
+                );
             });
     }
 
@@ -861,6 +879,7 @@ impl IxonApp {
             .max_height(max_h)
             .auto_shrink([false, false]);
         scroll.show(ui, |ui| {
+            ui.spacing_mut().item_spacing = Vec2::ZERO;
             if self.searching && self.results.is_empty() {
                 ui.centered_and_justified(|ui| {
                     ui.spinner();
@@ -885,15 +904,16 @@ impl IxonApp {
                 return;
             }
 
-            let avail_w = (ui.available_width() - 8.0).max(CARD_SIZE);
-            let cols = (((avail_w + CARD_GAP) / (CARD_SIZE + CARD_GAP)).floor() as usize).max(2);
+            let avail_w = (ui.available_width() - 10.0).max(CARD_SIZE);
+            let cols = (((avail_w + CARD_GAP) / (CARD_SIZE + CARD_GAP)).floor() as usize).clamp(2, 5);
             let results = self.results.clone();
             let mut clicked_item: Option<(usize, IconResult)> = None;
 
             for (row_idx, row_slice) in results.chunks(cols).enumerate() {
                 ui.horizontal(|ui| {
-                    let row_w = row_slice.len() as f32 * CARD_SIZE
-                        + (row_slice.len().saturating_sub(1)) as f32 * CARD_GAP;
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    let row_w = cols as f32 * CARD_SIZE
+                        + (cols.saturating_sub(1)) as f32 * CARD_GAP;
                     let pad = ((avail_w - row_w) * 0.5).max(0.0);
                     ui.add_space(pad);
                     for (col_i, item) in row_slice.iter().enumerate() {
@@ -927,12 +947,15 @@ impl IxonApp {
 
     fn paint_pagination(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
-            let total_w = 30.0 + 8.0 + 42.0 + 8.0 + 30.0;
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let pill_w = 56.0;
+            let btn_sz = 30.0;
+            let total_w = btn_sz + 8.0 + pill_w + 8.0 + btn_sz;
             ui.add_space(((ui.available_width() - total_w) * 0.5).max(0.0));
 
             let can_prev = self.current_page > 1 && !self.searching;
             let prev_r = ui.add_enabled_ui(can_prev, |ui| {
-                icon_circle_btn(ui, 30.0, BG_SURFACE, BORDER, ACCENT, "Previous page", |p, r, hov| {
+                icon_circle_btn(ui, btn_sz, BG_SURFACE, BORDER, ACCENT, "Previous page", |p, r, hov| {
                     let c = if !can_prev { TEXT_MUTED } else if hov { TEXT_PRIMARY } else { TEXT_SECONDARY };
                     icons::draw_chevron(p, r, c, false);
                 })
@@ -949,17 +972,20 @@ impl IxonApp {
             } else {
                 self.current_page.to_string()
             };
-            egui::Frame::new()
-                .fill(ACCENT)
-                .corner_radius(CornerRadius::same(13))
-                .inner_margin(Margin::symmetric(12, 5))
-                .show(ui, |ui| {
-                    ui.label(RichText::new(pill_text).strong().size(12.0).color(TEXT_PRIMARY));
-                });
+            let (pill_rect, _) = ui.allocate_exact_size(Vec2::new(pill_w, btn_sz), Sense::hover());
+            let pp = ui.painter();
+            pp.rect_filled(pill_rect, CornerRadius::same(15), ACCENT);
+            pp.text(
+                pill_rect.center(),
+                Align2::CENTER_CENTER,
+                pill_text,
+                FontId::proportional(12.5),
+                TEXT_PRIMARY,
+            );
 
             let can_next = self.has_more && !self.searching;
             let next_r = ui.add_enabled_ui(can_next, |ui| {
-                icon_circle_btn(ui, 30.0, BG_SURFACE, BORDER, ACCENT, "Next page", |p, r, hov| {
+                icon_circle_btn(ui, btn_sz, BG_SURFACE, BORDER, ACCENT, "Next page", |p, r, hov| {
                     let c = if !can_next { TEXT_MUTED } else if hov { TEXT_PRIMARY } else { TEXT_SECONDARY };
                     icons::draw_chevron(p, r, c, true);
                 })
@@ -970,74 +996,6 @@ impl IxonApp {
                 self.trigger_search(ctx, false);
             }
         });
-    }
-
-    fn paint_customizer_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        // Drop zone card.
-        egui::Frame::new()
-            .fill(BG_SURFACE)
-            .stroke(Stroke::new(1.0_f32, BORDER_STRONG))
-            .corner_radius(CornerRadius::same(14))
-            .inner_margin(Margin::symmetric(16, 14))
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    let (fr, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
-                    icons::draw_folder(ui.painter(), fr, ACCENT);
-                    ui.vertical(|ui| {
-                        if let Some(p) = &self.target_path {
-                            let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                            ui.label(RichText::new(name).strong().color(TEXT_PRIMARY));
-                            ui.label(RichText::new(p.to_string_lossy()).small().color(TEXT_SECONDARY));
-                        } else {
-                            ui.label(RichText::new("Drop any Folder, Shortcut, or File here").strong().color(TEXT_PRIMARY));
-                            ui.label(RichText::new("Or choose one using the buttons on the right").small().color(TEXT_SECONDARY));
-                        }
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if self.target_path.is_some() {
-                            let rst = ui.add(
-                                egui::Button::new(RichText::new("Restore").color(DANGER))
-                                    .fill(DANGER_BG)
-                                    .stroke(Stroke::new(1.0_f32, Color32::from_rgb(0x4A, 0x22, 0x30))),
-                            );
-                            self.ripples.track(&rst, 10.0);
-                            if rst.clicked()
-                                && let Some(t) = self.target_path.clone()
-                            {
-                                self.restore_target_icon(ctx, t);
-                            }
-                        }
-                        let local = ui.button("Local Icon");
-                        self.ripples.track(&local, 10.0);
-                        if local.clicked()
-                            && let Some(f) = rfd::FileDialog::new()
-                                .add_filter("Icons & Images", &["ico", "png", "webp", "jpg", "jpeg", "exe", "dll", "lnk"])
-                                .pick_file()
-                        {
-                            self.apply_local_icon(ctx, f);
-                        }
-                        let folder = ui.button("Pick Folder");
-                        self.ripples.track(&folder, 10.0);
-                        if folder.clicked()
-                            && let Some(dir) = rfd::FileDialog::new().pick_folder()
-                        {
-                            if let Some(stem) = dir.file_stem() {
-                                self.search_query = self.config.build_search_query(&stem.to_string_lossy());
-                            }
-                            self.target_path = Some(dir);
-                            self.trigger_search(ctx, true);
-                        }
-                    });
-                });
-            });
-
-        ui.add_space(10.0);
-        self.paint_search_bar(ui, ctx);
-        ui.add_space(10.0);
-        let avail = (ui.available_height() - 48.0).max(180.0);
-        self.paint_icon_grid(ui, ctx, avail);
-        ui.add_space(6.0);
-        self.paint_pagination(ui, ctx);
     }
 
     fn paint_history_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -1110,7 +1068,7 @@ impl IxonApp {
                         let badge_fg = if self.ctx_installed { SUCCESS } else { TEXT_MUTED };
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
-                                ui.horizontal(|ui| {
+                                ui.horizontal_centered(|ui| {
                                     ui.label(RichText::new("Explorer Context Menu").strong().color(TEXT_PRIMARY));
                                     pill_badge(ui, status_badge, badge_bg, badge_fg);
                                 });
@@ -1234,12 +1192,14 @@ impl IxonApp {
                         });
                         ui.separator();
 
-                        ui.horizontal(|ui| {
+                        ui.horizontal_centered(|ui| {
                             ui.label(RichText::new("Query Suffix").strong().color(TEXT_PRIMARY));
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let r = ui.add(
+                                let r = ui.add_sized(
+                                    [220.0, 28.0],
                                     egui::TextEdit::singleline(&mut self.config.search_suffix)
-                                        .desired_width(220.0)
+                                        .margin(Margin::symmetric(10, 4))
+                                        .vertical_align(Align::Center)
                                         .hint_text("icon png"),
                                 );
                                 if r.lost_focus() {
@@ -1310,7 +1270,7 @@ impl IxonApp {
 
                     // 4. Legal & About
                     settings_card(ui, "About & Legal", |ui| {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_centered(|ui| {
                             ui.vertical(|ui| {
                                 ui.label(RichText::new("ixon v2.0.0 — Native Rust").strong().color(TEXT_PRIMARY));
                                 ui.label(RichText::new(legal::COPYRIGHT_NOTICE).small().color(TEXT_SECONDARY));
@@ -1324,6 +1284,7 @@ impl IxonApp {
                             });
                         });
                     });
+                    ui.add_space(16.0);
                 });
             });
         });
@@ -1341,7 +1302,7 @@ impl IxonApp {
 
         let area = egui::Area::new(Id::new("ixon_hamburger_menu"))
             .order(egui::Order::Foreground)
-            .fixed_pos(egui::pos2(ctx.screen_rect().right() - 252.0, 56.0));
+            .fixed_pos(egui::pos2(ctx.screen_rect().right() - 252.0, 52.0));
         let resp = area.show(ctx, |ui| {
             egui::Frame::new()
                 .fill(BG_MENU.linear_multiply(alpha))
@@ -1363,8 +1324,23 @@ impl IxonApp {
                             }
                         });
                     ui.separator();
-                    let browse = menu_action_row(ui, "Browse Local Icon...", TEXT_PRIMARY, BG_SURFACE, |p, r| {
-                        icons::draw_folder(p, r, ACCENT);
+                    let pick_target = menu_action_row(ui, "Choose Folder / Target...", TEXT_PRIMARY, BG_SURFACE, |p, r| {
+                        icons::draw_folder(p, r, SGDB_BLUE);
+                    });
+                    self.ripples.track(&pick_target, 9.0);
+                    if pick_target.clicked() {
+                        self.hamburger_open = false;
+                        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                            if let Some(stem) = dir.file_stem() {
+                                self.search_query = self.config.build_search_query(&stem.to_string_lossy());
+                            }
+                            self.target_path = Some(dir);
+                            self.mode = ViewMode::Main(Tab::Customizer);
+                            self.trigger_search(ctx, true);
+                        }
+                    }
+                    let browse = menu_action_row(ui, "Choose Local Icon...", TEXT_PRIMARY, BG_SURFACE, |p, r| {
+                        icons::draw_image_file(p, r, ACCENT);
                     });
                     self.ripples.track(&browse, 9.0);
                     if browse.clicked() {
@@ -1376,7 +1352,7 @@ impl IxonApp {
                             self.apply_local_icon(ctx, f);
                         }
                     }
-                    let restore = menu_action_row(ui, "Restore Default Icon", DANGER, DANGER_BG, |p, r| {
+                    let restore = menu_action_row(ui, "Restore Original Icon", DANGER, DANGER_BG, |p, r| {
                         icons::draw_reset(p, r, DANGER);
                     });
                     self.ripples.track(&restore, 9.0);
@@ -1384,6 +1360,8 @@ impl IxonApp {
                         self.hamburger_open = false;
                         if let Some(t) = self.target_path.clone() {
                             self.restore_target_icon(ctx, t);
+                        } else {
+                            self.toast("Select a target folder or shortcut first", true);
                         }
                     }
                 });
@@ -1524,7 +1502,7 @@ fn paint_icon_card(
     }
 
     if let Some(handle) = tex {
-        let draw_rect = Rect::from_center_size(inner.center(), Vec2::splat(72.0));
+        let draw_rect = Rect::from_center_size(inner.center(), Vec2::splat(84.0));
         p.image(
             handle.id(),
             draw_rect,
@@ -1548,6 +1526,88 @@ fn paint_icon_card(
     let tip = format!("{}\n{}", item.title, item.source);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(tip)
+}
+
+fn load_png_tex(ctx: &egui::Context, id: &str, bytes: &[u8], max_px: u32) -> Option<TextureHandle> {
+    let im = image::load_from_memory(bytes).ok()?;
+    let rgba = im
+        .resize(max_px, max_px, image::imageops::FilterType::Lanczos3)
+        .into_rgba8();
+    let (w, h) = rgba.dimensions();
+    let ci = ColorImage::from_rgba_unmultiplied([w as usize, h as usize], rgba.as_raw());
+    Some(ctx.load_texture(id, ci, TextureOptions::LINEAR))
+}
+
+/// Transparent header icon button (just the crisp white logo; subtle hover circle & active dot).
+fn icon_ghost_btn<F>(
+    ui: &mut egui::Ui,
+    size: f32,
+    active: bool,
+    hover_tint: Color32,
+    tooltip: &str,
+    paint_glyph: F,
+) -> egui::Response
+where
+    F: FnOnce(&egui::Painter, Rect, bool),
+{
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
+    let hovered = resp.hovered() && ui.is_enabled();
+    let p = ui.painter();
+    if hovered {
+        let bg = if hover_tint == DANGER {
+            DANGER
+        } else {
+            Color32::from_rgba_unmultiplied(255, 255, 255, 26)
+        };
+        p.circle_filled(rect.center(), size * 0.5, bg);
+    } else if active {
+        p.circle_filled(rect.center(), size * 0.5, Color32::from_rgba_unmultiplied(255, 255, 255, 18));
+    }
+    paint_glyph(p, rect, hovered);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tooltip)
+}
+
+/// Circular pill button displaying an official embedded brand PNG logo with clean padding.
+fn logo_circle_btn(
+    ui: &mut egui::Ui,
+    size: f32,
+    fill: Color32,
+    border: Color32,
+    hover_border: Color32,
+    tooltip: &str,
+    tex: Option<&TextureHandle>,
+) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
+    let hovered = resp.hovered() && ui.is_enabled();
+    let bg = if hovered {
+        Color32::from_rgb(
+            fill.r().saturating_add(16),
+            fill.g().saturating_add(16),
+            fill.b().saturating_add(16),
+        )
+    } else {
+        fill
+    };
+    let p = ui.painter();
+    p.rect_filled(rect, CornerRadius::same((size * 0.5) as u8), bg);
+    p.rect_stroke(
+        rect,
+        CornerRadius::same((size * 0.5) as u8),
+        Stroke::new(if hovered || border == ACCENT { 1.4_f32 } else { 1.0_f32 }, if hovered { hover_border } else { border }),
+        egui::StrokeKind::Inside,
+    );
+    if let Some(handle) = tex {
+        let logo_rect = Rect::from_center_size(rect.center(), Vec2::splat(size * 0.72));
+        p.image(
+            handle.id(),
+            logo_rect,
+            Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tooltip)
 }
 
 fn settings_card(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {

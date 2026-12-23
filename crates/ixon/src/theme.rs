@@ -1,6 +1,10 @@
 //! Design tokens and visual theme for ixon (dark OLED slate-navy + electric violet).
 
-use egui::{Color32, CornerRadius, FontId, Margin, Stroke, Style, Visuals};
+use std::sync::Arc;
+
+use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, Style, Visuals};
+
+const APP_FONT_OTF: &[u8] = include_bytes!("../../../assets/fonts/zarid-sans-medium.otf");
 
 pub const BG_WINDOW: Color32 = Color32::from_rgb(0x12, 0x14, 0x1E);
 pub const BG_SURFACE: Color32 = Color32::from_rgb(0x1A, 0x1D, 0x2B);
@@ -28,6 +32,15 @@ pub const CHECKER_A: Color32 = Color32::from_rgb(0x20, 0x24, 0x34);
 pub const CHECKER_B: Color32 = Color32::from_rgb(0x18, 0x1B, 0x28);
 
 pub fn apply_theme(ctx: &egui::Context) {
+    let mut fonts = FontDefinitions::default();
+    fonts
+        .font_data
+        .insert("zarid".to_owned(), Arc::new(FontData::from_static(APP_FONT_OTF)));
+    if let Some(prop) = fonts.families.get_mut(&FontFamily::Proportional) {
+        prop.insert(0, "zarid".to_owned());
+    }
+    ctx.set_fonts(fonts);
+
     let mut visuals = Visuals::dark();
     visuals.window_fill = BG_WINDOW;
     visuals.panel_fill = BG_WINDOW;

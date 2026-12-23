@@ -18,6 +18,7 @@ use ixon_core::legal;
 use crate::install::InstallOptions;
 
 const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app_icon.png");
+const APP_FONT_OTF: &[u8] = include_bytes!("../../../assets/fonts/zarid-sans-medium.otf");
 
 const BG_WINDOW: Color32 = Color32::from_rgb(0x12, 0x14, 0x1E);
 const BG_SURFACE: Color32 = Color32::from_rgb(0x1A, 0x1D, 0x2B);
@@ -62,10 +63,21 @@ struct SetupApp {
     installed_exe: Option<PathBuf>,
     rx: Option<Receiver<ProgressMsg>>,
     ripples: Vec<Ripple>,
+    app_icon_tex: Option<egui::TextureHandle>,
 }
 
 impl SetupApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let mut fonts = egui::FontDefinitions::default();
+        fonts.font_data.insert(
+            "zarid".to_owned(),
+            Arc::new(egui::FontData::from_static(APP_FONT_OTF)),
+        );
+        if let Some(prop) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
+            prop.insert(0, "zarid".to_owned());
+        }
+        cc.egui_ctx.set_fonts(fonts);
+
         let mut visuals = egui::Visuals::dark();
         visuals.window_fill = BG_WINDOW;
         visuals.panel_fill = BG_WINDOW;
@@ -75,6 +87,12 @@ impl SetupApp {
         visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, ACCENT);
         visuals.widgets.inactive.corner_radius = CornerRadius::same(10);
         cc.egui_ctx.set_visuals(visuals);
+
+        let app_icon_tex = image::load_from_memory(APP_ICON_PNG).ok().map(|im| {
+            let rgba = im.resize_exact(64, 64, image::imageops::FilterType::Lanczos3).into_rgba8();
+            let ci = egui::ColorImage::from_rgba_unmultiplied([64, 64], rgba.as_raw());
+            cc.egui_ctx.load_texture("setup_app_icon", ci, egui::TextureOptions::LINEAR)
+        });
 
         let opts = InstallOptions::default();
         Self {
@@ -88,6 +106,7 @@ impl SetupApp {
             installed_exe: None,
             rx: None,
             ripples: Vec::new(),
+            app_icon_tex,
         }
     }
 
@@ -167,8 +186,14 @@ impl eframe::App for SetupApp {
                     }
                     let mut left = ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(Layout::left_to_right(Align::Center)));
                     let (badge, _) = left.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
-                    left.painter().rect_filled(badge, CornerRadius::same(7), ACCENT);
-                    left.painter().circle_filled(badge.center(), 4.5, Color32::WHITE);
+                    if let Some(tex) = &self.app_icon_tex {
+                        left.painter().image(
+                            tex.id(),
+                            badge,
+                            Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)),
+                            Color32::WHITE,
+                        );
+                    }
                     left.add_space(8.0);
                     left.label(RichText::new("ixon Setup").strong().size(15.5).color(TEXT_PRIMARY));
                     left.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).small().color(TEXT_MUTED));
@@ -397,7 +422,7 @@ fn main() -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("ixon Setup")
-            .with_inner_size([600.0, 490.0])
+            .with_inner_size([640.0, 520.0])
             .with_resizable(false)
             .with_decorations(false)
             .with_transparent(true)

@@ -19,6 +19,7 @@ const UAC_MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="y
 
 fn main() {
     println!("cargo:rerun-if-env-changed=IXON_EMBED_BIN");
+    println!("cargo:rerun-if-changed=../../assets/app_icon.ico");
     let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
     let candidate = std::env::var_os("IXON_EMBED_BIN")
         .map(PathBuf::from)
