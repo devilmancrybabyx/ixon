@@ -41,6 +41,8 @@
 ## Visual Previews
 
 <div align="center">
+  <img src="assets/demo.gif" width="760" alt="ixon Minecraft Folder Demo" />
+  <br /><br />
   <img src="assets/preview.png" width="760" alt="ixon Quick Picker Preview" />
   <br /><br />
   <img src="assets/preview_main.png" width="760" alt="ixon Main Window Preview" />
