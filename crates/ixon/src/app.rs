@@ -744,7 +744,7 @@ impl IxonApp {
                 .unwrap_or_else(|| "ixon".to_owned()),
             (None, _) => "ixon".to_owned(),
         };
-        let title_r = left.add(egui::Label::new(RichText::new(title).strong().size(14.0).color(TEXT_PRIMARY)).sense(Sense::click()));
+        let title_r = left.add(egui::Label::new(RichText::new(title).strong().size(21.0).color(TEXT_PRIMARY)).sense(Sense::click()));
         if title_r.clicked() && matches!(self.mode, ViewMode::Main(Tab::History | Tab::Settings)) {
             self.mode = ViewMode::Main(Tab::Customizer);
         }
@@ -812,7 +812,7 @@ impl IxonApp {
             .inner_margin(Margin::symmetric(12, 5))
             .show(ui, |ui| {
                 ui.allocate_ui_with_layout(
-                    Vec2::new(ui.available_width(), 34.0),
+                    Vec2::new(ui.available_width(), 38.0),
                     Layout::left_to_right(Align::Center),
                     |ui| {
                         ui.spacing_mut().item_spacing.x = 6.0;
@@ -824,9 +824,9 @@ impl IxonApp {
                             .frame(false)
                             .vertical_align(Align::Center)
                             .desired_width(text_w)
-                            .font(FontId::proportional(14.0))
+                            .font(FontId::proportional(21.0))
                             .text_color(TEXT_PRIMARY);
-                        let resp = ui.add_sized([text_w, 30.0], te);
+                        let resp = ui.add_sized([text_w, 34.0], te);
                         let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
                         if (resp.lost_focus() || resp.has_focus()) && enter_pressed {
                             self.trigger_search(ctx, true);
@@ -948,8 +948,8 @@ impl IxonApp {
     fn paint_pagination(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            let pill_w = 56.0;
-            let btn_sz = 30.0;
+            let pill_w = 68.0;
+            let btn_sz = 32.0;
             let total_w = btn_sz + 8.0 + pill_w + 8.0 + btn_sz;
             ui.add_space(((ui.available_width() - total_w) * 0.5).max(0.0));
 
@@ -974,12 +974,12 @@ impl IxonApp {
             };
             let (pill_rect, _) = ui.allocate_exact_size(Vec2::new(pill_w, btn_sz), Sense::hover());
             let pp = ui.painter();
-            pp.rect_filled(pill_rect, CornerRadius::same(15), ACCENT);
+            pp.rect_filled(pill_rect, CornerRadius::same(16), ACCENT);
             pp.text(
                 pill_rect.center(),
                 Align2::CENTER_CENTER,
                 pill_text,
-                FontId::proportional(12.5),
+                FontId::proportional(18.5),
                 TEXT_PRIMARY,
             );
 
@@ -1003,7 +1003,7 @@ impl IxonApp {
         if entries.is_empty() {
             ui.vertical_centered(|ui| {
                 ui.add_space(80.0);
-                ui.label(RichText::new("No customized items yet").strong().size(15.0).color(TEXT_SECONDARY));
+                ui.label(RichText::new("No customized items yet").strong().size(22.5).color(TEXT_SECONDARY));
                 ui.label(RichText::new("Icons you apply will appear here for quick editing or restore.").small().color(TEXT_MUTED));
             });
             return;
@@ -1179,7 +1179,7 @@ impl IxonApp {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 egui::ComboBox::from_id_salt("settings_res")
                                     .selected_text(self.config.icon_resolution.label())
-                                    .width(200.0)
+                                    .width(240.0)
                                     .show_ui(ui, |ui| {
                                         for res in IconResolution::ALL {
                                             if ui.selectable_value(&mut self.config.icon_resolution, res, res.label()).clicked() {
@@ -1196,7 +1196,7 @@ impl IxonApp {
                             ui.label(RichText::new("Query Suffix").strong().color(TEXT_PRIMARY));
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 let r = ui.add_sized(
-                                    [220.0, 28.0],
+                                    [220.0, 34.0],
                                     egui::TextEdit::singleline(&mut self.config.search_suffix)
                                         .margin(Margin::symmetric(10, 4))
                                         .vertical_align(Align::Center)
@@ -1302,7 +1302,7 @@ impl IxonApp {
 
         let area = egui::Area::new(Id::new("ixon_hamburger_menu"))
             .order(egui::Order::Foreground)
-            .fixed_pos(egui::pos2(ctx.screen_rect().right() - 252.0, 52.0));
+            .fixed_pos(egui::pos2(ctx.screen_rect().right() - 302.0, 52.0));
         let resp = area.show(ctx, |ui| {
             egui::Frame::new()
                 .fill(BG_MENU.linear_multiply(alpha))
@@ -1310,11 +1310,11 @@ impl IxonApp {
                 .corner_radius(CornerRadius::same(14))
                 .inner_margin(Margin::same(12))
                 .show(ui, |ui| {
-                    ui.set_width(220.0);
+                    ui.set_width(270.0);
                     ui.label(RichText::new("ICON RESOLUTION").small().strong().color(TEXT_MUTED));
                     egui::ComboBox::from_id_salt("quick_res_combo")
                         .selected_text(self.resolution.label())
-                        .width(214.0)
+                        .width(264.0)
                         .show_ui(ui, |ui| {
                             for res in IconResolution::ALL {
                                 if ui.selectable_value(&mut self.resolution, res, res.label()).clicked() {
@@ -1630,7 +1630,7 @@ fn menu_action_row(
     fill: Color32,
     draw_icon: impl FnOnce(&egui::Painter, Rect),
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(214.0, 34.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(264.0, 38.0), Sense::click());
     let bg = if resp.hovered() {
         Color32::from_rgb(
             fill.r().saturating_add(14),
@@ -1648,7 +1648,7 @@ fn menu_action_row(
         rect.left_center() + Vec2::new(38.0, 0.0),
         Align2::LEFT_CENTER,
         label,
-        FontId::proportional(13.0),
+        FontId::proportional(19.5),
         fg,
     );
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)

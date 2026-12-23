@@ -97,16 +97,16 @@ pub fn apply_theme(ctx: &egui::Context) {
     use egui::TextStyle;
     style
         .text_styles
-        .insert(TextStyle::Heading, FontId::proportional(18.0));
+        .insert(TextStyle::Heading, FontId::proportional(27.0));
     style
         .text_styles
-        .insert(TextStyle::Body, FontId::proportional(13.5));
+        .insert(TextStyle::Body, FontId::proportional(20.0));
     style
         .text_styles
-        .insert(TextStyle::Button, FontId::proportional(13.0));
+        .insert(TextStyle::Button, FontId::proportional(19.5));
     style
         .text_styles
-        .insert(TextStyle::Small, FontId::proportional(11.5));
+        .insert(TextStyle::Small, FontId::proportional(17.0));
 
     ctx.set_style(style);
 }

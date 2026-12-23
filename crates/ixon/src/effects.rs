@@ -176,7 +176,7 @@ fn paint_checkmark(painter: &Painter, rect: Rect, t: f32) {
             center + Vec2::new(0.0, r + 22.0),
             egui::Align2::CENTER_CENTER,
             "Applied",
-            egui::FontId::proportional(15.0),
+            egui::FontId::proportional(22.5),
             Color32::from_rgba_unmultiplied(248, 250, 252, alpha),
         );
     }

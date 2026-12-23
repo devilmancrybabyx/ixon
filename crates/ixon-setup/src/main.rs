@@ -86,7 +86,15 @@ impl SetupApp {
         visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER);
         visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, ACCENT);
         visuals.widgets.inactive.corner_radius = CornerRadius::same(10);
-        cc.egui_ctx.set_visuals(visuals);
+        let mut style = egui::Style {
+            visuals,
+            ..egui::Style::default()
+        };
+        style.text_styles.insert(egui::TextStyle::Heading, FontId::proportional(25.0));
+        style.text_styles.insert(egui::TextStyle::Body, FontId::proportional(19.0));
+        style.text_styles.insert(egui::TextStyle::Button, FontId::proportional(18.5));
+        style.text_styles.insert(egui::TextStyle::Small, FontId::proportional(16.0));
+        cc.egui_ctx.set_style(style);
 
         let app_icon_tex = image::load_from_memory(APP_ICON_PNG).ok().map(|im| {
             let rgba = im.resize_exact(64, 64, image::imageops::FilterType::Lanczos3).into_rgba8();
@@ -195,7 +203,7 @@ impl eframe::App for SetupApp {
                         );
                     }
                     left.add_space(8.0);
-                    left.label(RichText::new("ixon Setup").strong().size(15.5).color(TEXT_PRIMARY));
+                    left.label(RichText::new("ixon Setup").strong().size(23.0).color(TEXT_PRIMARY));
                     left.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).small().color(TEXT_MUTED));
 
                     let mut right = ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(Layout::right_to_left(Align::Center)));
@@ -216,7 +224,7 @@ impl eframe::App for SetupApp {
 
                     match self.step.clone() {
                         Step::Legal => {
-                            ui.label(RichText::new(legal::LEGAL_DISCLAIMER_TITLE).strong().size(15.0).color(TEXT_PRIMARY));
+                            ui.label(RichText::new(legal::LEGAL_DISCLAIMER_TITLE).strong().size(22.0).color(TEXT_PRIMARY));
                             ui.label(RichText::new("Please review and accept before continuing.").small().color(TEXT_SECONDARY));
                             ui.add_space(10.0);
                             egui::Frame::new()
@@ -226,7 +234,7 @@ impl eframe::App for SetupApp {
                                 .inner_margin(Margin::same(12))
                                 .show(ui, |ui| {
                                     ScrollArea::vertical().max_height(250.0).show(ui, |ui| {
-                                        ui.label(RichText::new(legal::LEGAL_DISCLAIMER_TEXT).size(12.0).color(TEXT_SECONDARY));
+                                        ui.label(RichText::new(legal::LEGAL_DISCLAIMER_TEXT).size(17.5).color(TEXT_SECONDARY));
                                     });
                                 });
                             ui.add_space(12.0);
@@ -256,7 +264,7 @@ impl eframe::App for SetupApp {
                             });
                         }
                         Step::Options => {
-                            ui.label(RichText::new("Installation Options").strong().size(15.0).color(TEXT_PRIMARY));
+                            ui.label(RichText::new("Installation Options").strong().size(22.0).color(TEXT_PRIMARY));
                             ui.label(RichText::new("Installed to your C: drive for the fastest launch times.").small().color(TEXT_SECONDARY));
                             ui.add_space(12.0);
 
@@ -304,7 +312,7 @@ impl eframe::App for SetupApp {
                         Step::Installing => {
                             ui.add_space(60.0);
                             ui.vertical_centered(|ui| {
-                                ui.label(RichText::new("Installing ixon...").strong().size(17.0).color(TEXT_PRIMARY));
+                                ui.label(RichText::new("Installing ixon...").strong().size(25.0).color(TEXT_PRIMARY));
                                 ui.add_space(8.0);
                                 ui.label(RichText::new(&self.status_text).color(TEXT_SECONDARY));
                                 ui.add_space(18.0);
@@ -321,7 +329,7 @@ impl eframe::App for SetupApp {
                                 ui.painter().line_segment([c + Vec2::new(-12.0, 0.0), c + Vec2::new(-3.0, 9.0)], stroke);
                                 ui.painter().line_segment([c + Vec2::new(-3.0, 9.0), c + Vec2::new(13.0, -9.0)], stroke);
                                 ui.add_space(14.0);
-                                ui.label(RichText::new("ixon is installed").strong().size(18.0).color(TEXT_PRIMARY));
+                                ui.label(RichText::new("ixon is installed").strong().size(26.0).color(TEXT_PRIMARY));
                                 ui.label(RichText::new("Right-click any folder, shortcut, or file and choose \"Change Icon\".").color(TEXT_SECONDARY));
                                 ui.add_space(18.0);
                                 ui.checkbox(&mut self.launch_after, "Launch ixon now");
@@ -346,9 +354,9 @@ impl eframe::App for SetupApp {
                         Step::Failed(err) => {
                             ui.add_space(40.0);
                             ui.vertical_centered(|ui| {
-                                ui.label(RichText::new("Installation Failed").strong().size(17.0).color(DANGER));
+                                ui.label(RichText::new("Installation Failed").strong().size(25.0).color(DANGER));
                                 ui.add_space(8.0);
-                                ui.label(RichText::new(err).font(FontId::proportional(12.5)).color(TEXT_SECONDARY));
+                                ui.label(RichText::new(err).font(FontId::proportional(18.5)).color(TEXT_SECONDARY));
                                 ui.add_space(18.0);
                                 let close = ui.button("Close");
                                 self.track_ripple(&close);
