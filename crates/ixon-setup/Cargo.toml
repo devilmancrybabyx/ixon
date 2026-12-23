@@ -1,0 +1,25 @@
+[package]
+name = "ixon-setup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "ixon-setup"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+eframe.workspace = true
+egui.workspace = true
+image.workspace = true
+ixon-core.workspace = true
+winreg.workspace = true
+windows.workspace = true
+
+[build-dependencies]
+winresource.workspace = true
+
+[lints]
+workspace = true

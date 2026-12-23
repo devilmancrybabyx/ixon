@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" role="img" aria-label="ixon native Rust architecture pipeline">
+  <defs>
+    <linearGradient id="pipeBg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#12141e"/>
+      <stop offset="100%" stop-color="#171b2b"/>
+    </linearGradient>
+    <linearGradient id="flowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7c5cfc"/>
+      <stop offset="50%" stop-color="#5fb4f0"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="220" rx="18" fill="url(#pipeBg)" stroke="#292e42" stroke-width="1.5"/>
+  <text x="480" y="34" text-anchor="middle" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="13" font-weight="700" fill="#94a3b8" letter-spacing="1.5">NATIVE RUST PIPELINE — SUB-50ms LAUNCH &amp; 0ms PAGE FLIP</text>
+
+  <!-- Connecting flow line -->
+  <line x1="150" y1="112" x2="810" y2="112" stroke="#2d334d" stroke-width="4" stroke-linecap="round"/>
+  <line x1="150" y1="112" x2="810" y2="112" stroke="url(#flowGrad)" stroke-width="4" stroke-linecap="round" stroke-dasharray="18 22">
+    <animate attributeName="stroke-dashoffset" values="80;0" dur="1.4s" repeatCount="indefinite"/>
+  </line>
+
+  <!-- Animated pulse dots -->
+  <circle r="5" fill="#ffffff" cy="112">
+    <animate attributeName="cx" values="150;810" dur="2.8s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" dur="2.8s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Stage 1 -->
+  <g transform="translate(36, 62)">
+    <rect width="154" height="100" rx="14" fill="#1a1d2b" stroke="#7c5cfc" stroke-width="1.5"/>
+    <text x="77" y="40" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Explorer Menu</text>
+    <text x="77" y="61" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11.5" fill="#94a3b8">C:\Program Files\ixon</text>
+    <text x="77" y="80" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11" font-weight="600" fill="#a78bfa">--quick "%1"</text>
+  </g>
+
+  <!-- Stage 2 -->
+  <g transform="translate(220, 62)">
+    <rect width="154" height="100" rx="14" fill="#1a1d2b" stroke="#5fb4f0" stroke-width="1.5"/>
+    <text x="77" y="40" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Prefetch Cache</text>
+    <text x="77" y="61" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11.5" fill="#94a3b8">Web · Icons8 · SGDB</text>
+    <text x="77" y="80" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11" font-weight="600" fill="#7dd3fc">Next page warmed</text>
+  </g>
+
+  <!-- Stage 3 -->
+  <g transform="translate(404, 62)">
+    <rect width="154" height="100" rx="14" fill="#1a1d2b" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="77" y="40" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Defringe Engine</text>
+    <text x="77" y="61" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11.5" fill="#94a3b8">Floodfill + Halo Strip</text>
+    <text x="77" y="80" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11" font-weight="600" fill="#7dd3fc">Lanczos3 multi-ICO</text>
+  </g>
+
+  <!-- Stage 4 -->
+  <g transform="translate(588, 62)">
+    <rect width="154" height="100" rx="14" fill="#1a1d2b" stroke="#10b981" stroke-width="1.5"/>
+    <text x="77" y="40" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Win32 Shell API</text>
+    <text x="77" y="61" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11.5" fill="#94a3b8">desktop.ini / IShellLink</text>
+    <text x="77" y="80" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11" font-weight="600" fill="#6ee7b7">SHChangeNotify Flush</text>
+  </g>
+
+  <!-- Stage 5 -->
+  <g transform="translate(772, 62)">
+    <rect width="152" height="100" rx="14" fill="#1a1d2b" stroke="#10b981" stroke-width="1.5"/>
+    <text x="76" y="40" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Auto-Prune</text>
+    <text x="76" y="61" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11.5" fill="#94a3b8">TTL + LRU + Orphan ICO</text>
+    <text x="76" y="80" text-anchor="middle" font-family="Segoe UI, Inter, sans-serif" font-size="11" font-weight="600" fill="#6ee7b7">Zero stale bloat</text>
+  </g>
+
+  <text x="480" y="196" text-anchor="middle" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" fill="#64748b">egui + glow OpenGL · pooled native-tls HTTP · pure Win32 COM &amp; Registry · zero Python runtime</text>
+</svg>

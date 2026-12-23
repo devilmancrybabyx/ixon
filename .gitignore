@@ -4,5 +4,7 @@ __pycache__/
 *.spec
 build/
 dist/
+target/
 test_sandbox/
 *.log
+desktop.ini

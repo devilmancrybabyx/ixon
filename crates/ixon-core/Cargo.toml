@@ -1,0 +1,20 @@
+[package]
+name = "ixon-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+reqwest.workspace = true
+image.workspace = true
+sha2.workspace = true
+urlencoding.workspace = true
+winreg.workspace = true
+windows.workspace = true
+
+[lints]
+workspace = true
